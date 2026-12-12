@@ -1,0 +1,239 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="File Hasher" MinWidth="880" MinHeight="480"
+        WindowStartupLocation="CenterScreen" AllowDrop="True"
+        Background="{DynamicResource Back}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.TaskbarItemInfo><TaskbarItemInfo/></Window.TaskbarItemInfo>
+  <Grid>
+    <DockPanel x:Name="Main" Background="{DynamicResource Back}">
+
+      <!-- Toolbar -->
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="14,10">
+        <DockPanel LastChildFill="False">
+          <Button x:Name="AddButton" Style="{StaticResource Primary}" Tag="&#xE710;" Content="Add files" ToolTip="Choose files to hash (Ctrl+O)"/>
+          <Button x:Name="FolderButton" Tag="&#xE8B7;" Content="Add folder" Margin="8,0,0,0" ToolTip="Hash every file in a folder"/>
+          <Button x:Name="CheckButton" Tag="&#xE9D5;" Content="Check a checksum file" Margin="8,0,0,0"
+                  ToolTip="Open a .sha256, .md5, .sfv or similar list and check the files it names"/>
+          <Button x:Name="SettingsButton" DockPanel.Dock="Right" Tag="&#xE713;" Width="36" Padding="0" Margin="8,0,0,0"
+                  ToolTip="Settings" AutomationProperties.Name="Settings"/>
+          <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Clear" Margin="8,0,0,0" ToolTip="Remove every file from the list"/>
+          <Button x:Name="SaveButton" DockPanel.Dock="Right" Tag="&#xE74E;" Content="Save" Margin="8,0,0,0"
+                  ToolTip="Save as text, CSV, JSON or a checksum file (Ctrl+S)"/>
+          <Button x:Name="CopyAllButton" DockPanel.Dock="Right" Tag="&#xE8C8;" Content="Copy all" ToolTip="Copy every visible hash"/>
+        </DockPanel>
+      </Border>
+
+      <!-- Status bar -->
+      <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,0" Height="32">
+        <DockPanel>
+          <ProgressBar x:Name="TotalProgress" DockPanel.Dock="Right" Width="180" Maximum="1" Visibility="Collapsed"/>
+          <TextBlock x:Name="SpeedText" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0"/>
+          <TextBlock x:Name="StatusText" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+      </Border>
+
+      <!-- Hash types -->
+      <Border DockPanel.Dock="Left" Width="184" Background="{DynamicResource Side}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+        <DockPanel>
+          <Button x:Name="CommonButton" DockPanel.Dock="Bottom" Style="{StaticResource LinkButton}" Content="Reset to common" HorizontalAlignment="Left"
+                  Margin="10,4,10,8" ToolTip="CRC32, MD5, SHA-1, SHA-256 and SHA-512"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl x:Name="GroupList" Focusable="False" Margin="10,6,4,6">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="0,8,0,0">
+                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="6,0,0,3"/>
+                    <ItemsControl ItemsSource="{Binding Types}" Focusable="False">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <CheckBox Content="{Binding Name}" IsChecked="{Binding Shown}" ToolTip="{Binding Description}"
+                                    ToolTipService.Placement="Right"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <!-- Find a hash -->
+      <Border x:Name="FindBar" DockPanel.Dock="Top" Margin="16,12,16,0" CornerRadius="6" BorderThickness="1"
+              Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlLine}">
+        <DockPanel MinHeight="36">
+          <TextBlock DockPanel.Dock="Left" Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="14" Foreground="{DynamicResource Muted}"
+                     VerticalAlignment="Center" Margin="12,0,10,0"/>
+          <Button x:Name="FindClear" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="&#xE711;" VerticalAlignment="Center" Margin="4,0"
+                  ToolTip="Clear" AutomationProperties.Name="Clear the hash to find" Visibility="Collapsed"/>
+          <TextBlock x:Name="FindResult" DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="SemiBold" Margin="10,0"
+                     MaxWidth="360" TextTrimming="CharacterEllipsis"/>
+          <Grid>
+            <TextBlock x:Name="FindHint" Text="Paste a hash to see which file matches it" Foreground="{DynamicResource Muted}"
+                       VerticalAlignment="Center" Margin="2,0" IsHitTestVisible="False"/>
+            <TextBox x:Name="FindBox" VerticalAlignment="Center" FontFamily="Consolas" AutomationProperties.Name="Hash to find"/>
+          </Grid>
+        </DockPanel>
+      </Border>
+
+      <!-- Files -->
+      <Grid>
+        <StackPanel x:Name="EmptyHint" VerticalAlignment="Center" HorizontalAlignment="Center">
+          <TextBlock Text="Drop files or folders here" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+          <TextBlock Text="Hashes appear here as each file finishes. Drop a .sha256 or .md5 file to check the files it lists."
+                     Foreground="{DynamicResource Muted}" Margin="0,8,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"/>
+        </StackPanel>
+
+        <ItemsControl x:Name="FileList" Focusable="False" VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+          <ItemsControl.Template>
+            <ControlTemplate TargetType="ItemsControl">
+              <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Visible" Padding="16,12,2,2" Focusable="False">
+                <ItemsPresenter/>
+              </ScrollViewer>
+            </ControlTemplate>
+          </ItemsControl.Template>
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border x:Name="Card" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                      CornerRadius="7" Padding="14,10,10,10" Margin="0,0,0,10" HorizontalAlignment="Left"
+                      Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=VirtualizingStackPanel}}">
+                <StackPanel>
+                  <DockPanel Margin="0,0,0,5">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                      <Button Style="{StaticResource IconButton}" Tag="&#xE72C;" CommandParameter="again" ToolTip="Hash again" AutomationProperties.Name="Hash again"/>
+                      <Button Style="{StaticResource IconButton}" Tag="&#xE838;" CommandParameter="folder" ToolTip="Show in folder" AutomationProperties.Name="Show in folder"/>
+                      <Button Style="{StaticResource IconButton}" Tag="&#xE711;" CommandParameter="remove" ToolTip="Remove from list" AutomationProperties.Name="Remove from list"/>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Foreground="{DynamicResource Muted}" Margin="12,4,0,0"/>
+                    <Border DockPanel.Dock="Right" Background="{DynamicResource GoodSoft}" CornerRadius="4" Padding="8,2" Margin="12,2,0,0" VerticalAlignment="Top"
+                            Visibility="{Binding Verified, Converter={StaticResource BoolVis}}">
+                      <TextBlock Text="Verified" Foreground="{DynamicResource Good}" FontWeight="SemiBold"/>
+                    </Border>
+                    <Border DockPanel.Dock="Right" Background="{DynamicResource BadSoft}" CornerRadius="4" Padding="8,2" Margin="12,2,0,0" VerticalAlignment="Top"
+                            Visibility="{Binding Mismatch, Converter={StaticResource BoolVis}}">
+                      <TextBlock Text="Does not match" Foreground="{DynamicResource Bad}" FontWeight="SemiBold"/>
+                    </Border>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Name}" ToolTip="{Binding Path}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Folder}" FontSize="12" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                    </StackPanel>
+                  </DockPanel>
+                  <ProgressBar Maximum="100" Value="{Binding Percent, Mode=OneWay}" Margin="0,4,4,4"
+                               Visibility="{Binding Busy, Converter={StaticResource BoolVis}}"/>
+                  <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Bad}" TextWrapping="Wrap" Margin="0,2"
+                             Visibility="{Binding Failed, Converter={StaticResource BoolVis}}"/>
+                  <ItemsControl ItemsSource="{Binding Hashes}" Focusable="False" Visibility="{Binding HasHashes, Converter={StaticResource BoolVis}}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border x:Name="Row" CornerRadius="4" Margin="-6,0,0,0" Padding="6,1,0,1"
+                                Visibility="{Binding Algorithm.Shown, Converter={StaticResource BoolVis}}">
+                          <DockPanel>
+                            <TextBlock Text="{Binding Algorithm.Name}" Width="92" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="&#xE8C8;" CommandParameter="copy"
+                                    IsEnabled="{Binding Ready}" Margin="8,0,0,0" ToolTip="Copy this hash" AutomationProperties.Name="Copy this hash"/>
+                            <TextBox x:Name="Value" Text="{Binding Display, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap" Padding="0,4"/>
+                          </DockPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                          <DataTrigger Binding="{Binding Ready}" Value="False">
+                            <Setter TargetName="Value" Property="Foreground" Value="{DynamicResource Muted}"/>
+                          </DataTrigger>
+                          <DataTrigger Binding="{Binding Matched}" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource GoodSoft}"/>
+                            <Setter TargetName="Value" Property="Foreground" Value="{DynamicResource Good}"/>
+                          </DataTrigger>
+                        </DataTemplate.Triggers>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <!-- What the hash should be -->
+                  <DockPanel Margin="0,6,4,2">
+                    <TextBlock Text="Expected" Width="92" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                    <Border x:Name="ExpectedFrame" CornerRadius="5" BorderThickness="1" MinHeight="32"
+                            Background="{DynamicResource Back}" BorderBrush="{DynamicResource ControlLine}">
+                      <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="&#xE711;" CommandParameter="clearExpected"
+                                VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="Clear the expected hash" AutomationProperties.Name="Clear the expected hash"
+                                Visibility="{Binding HasExpected, Converter={StaticResource BoolVis}}"/>
+                        <TextBlock x:Name="CheckText" DockPanel.Dock="Right" Text="{Binding CheckText}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"
+                                   VerticalAlignment="Center" Margin="10,0,6,0"/>
+                        <Grid>
+                          <TextBlock x:Name="ExpectedHint" Text="Paste the hash this file should have" Foreground="{DynamicResource Muted}"
+                                     VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                          <TextBox x:Name="ExpectedBox" Text="{Binding ExpectedText, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas"
+                                   VerticalContentAlignment="Center" Padding="6,0" AutomationProperties.Name="Expected hash"/>
+                        </Grid>
+                      </DockPanel>
+                    </Border>
+                  </DockPanel>
+                  <TextBlock Text="{Binding MismatchText}" Foreground="{DynamicResource Bad}" TextWrapping="Wrap" Margin="92,3,4,2"
+                             Visibility="{Binding Mismatch, Converter={StaticResource BoolVis}}"/>
+                </StackPanel>
+              </Border>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding HasExpected}" Value="True"><Setter TargetName="ExpectedHint" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <Trigger SourceName="ExpectedBox" Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="ExpectedFrame" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding Verified}" Value="True">
+                  <Setter TargetName="ExpectedFrame" Property="BorderBrush" Value="{DynamicResource Good}"/>
+                  <Setter TargetName="CheckText" Property="Foreground" Value="{DynamicResource Good}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Mismatch}" Value="True">
+                  <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Bad}"/>
+                  <Setter TargetName="ExpectedFrame" Property="BorderBrush" Value="{DynamicResource Bad}"/>
+                  <Setter TargetName="CheckText" Property="Foreground" Value="{DynamicResource Bad}"/>
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border x:Name="DropOverlay" Visibility="Collapsed" IsHitTestVisible="False" Margin="12"
+                Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="8">
+          <TextBlock Text="Drop to hash" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </Grid>
+    </DockPanel>
+
+    <!-- Settings -->
+    <Grid x:Name="SettingsPanel" Visibility="Collapsed" Background="{DynamicResource Scrim}" KeyboardNavigation.TabNavigation="Cycle">
+      <Border Width="460" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,18,24,20" CornerRadius="9"
+              Background="{DynamicResource Surface}" BorderBrush="{DynamicResource ControlLine}" BorderThickness="1">
+        <StackPanel>
+          <DockPanel Margin="0,0,0,12">
+            <Button x:Name="SettingsClose" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="&#xE711;" Margin="0,0,-6,0"
+                    ToolTip="Close (Esc)" AutomationProperties.Name="Close settings"/>
+            <TextBlock Text="Settings" FontSize="19" FontWeight="SemiBold"/>
+          </DockPanel>
+
+          <TextBlock Text="Theme" FontWeight="SemiBold" Margin="0,0,0,7"/>
+          <UniformGrid Columns="3" Margin="0,0,-8,18">
+            <RadioButton Content="Match Windows" IsChecked="{Binding ThemeSystem}" GroupName="Theme" Margin="0,0,8,0"/>
+            <RadioButton Content="Light" IsChecked="{Binding ThemeLight}" GroupName="Theme" Margin="0,0,8,0"/>
+            <RadioButton Content="Dark" IsChecked="{Binding ThemeDark}" GroupName="Theme" Margin="0,0,8,0"/>
+          </UniformGrid>
+
+          <TextBlock Text="Files and hashes" FontWeight="SemiBold" Margin="0,0,0,4"/>
+          <CheckBox Margin="-6,0" Content="Include subfolders when adding a folder" IsChecked="{Binding Subfolders}"/>
+          <CheckBox Margin="-6,0" Content="Show hashes in capital letters" IsChecked="{Binding Uppercase}"/>
+
+          <TextBlock Text="Windows" FontWeight="SemiBold" Margin="0,16,0,4"/>
+          <CheckBox Margin="-6,0" Content="Keep this window on top" IsChecked="{Binding OnTop}"/>
+          <CheckBox Margin="-6,0" Content="Add File Hasher to the &quot;Send to&quot; menu" IsChecked="{Binding SendTo}"
+                    ToolTip="Select files in Explorer, right-click, then Show more options, Send to, File Hasher"/>
+
+          <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,18,0,0" Padding="0,12,0,0">
+            <TextBlock x:Name="AboutText" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+          </Border>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
