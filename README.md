@@ -4,7 +4,7 @@ A fast, free Windows app for hashing many files at once and checking them agains
 
 ## Download
 
-Get `FileHasher-2.2-windows.zip` from the [Releases](../../releases) page, unzip it and run `FileHasher.exe`. You don't need to install anything.
+Get `FileHasher-2.2-windows.exe` from the [Releases](../../releases) page, run it.
 
 Windows may show a SmartScreen warning the first time, because the app isn't signed. Click **More info**, then **Run anyway**.
 
